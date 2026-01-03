@@ -26,6 +26,7 @@ floor = new_tile(
     transparent=True,
     dark=(ord(" "), (255, 255, 255), (50, 50, 150)),
 )
+
 wall = new_tile(
     walkable=False,
     transparent=False,

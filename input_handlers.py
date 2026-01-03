@@ -1,12 +1,16 @@
+from typing import override
+
 import tcod.event
 
 from actions import Action, EscapeAction, MovementAction
 
 
 class EventHandler(tcod.event.EventDispatch[Action]):
+    @override
     def ev_quit(self, event: tcod.event.Quit) -> Action | None:
         raise SystemExit()
 
+    @override
     def ev_keydown(self, event: tcod.event.KeyDown) -> Action | None:
         action: Action | None = None
 
