@@ -1,0 +1,9 @@
+[project]
+name = "rogue-alex"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "tcod>=19.6.1",
+]
