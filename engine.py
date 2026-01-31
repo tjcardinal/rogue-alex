@@ -1,3 +1,8 @@
+from collections.abc import Iterable
+
+from tcod.console import Console
+from tcod.context import Context
+from tcod.event import Event
 from tcod.map import compute_fov
 
 from entity import Entity
@@ -8,18 +13,20 @@ from input_handlers import EventHandler
 class Engine:
     def __init__(
         self,
-        entities: set[Entity],
         event_handler: EventHandler,
         player: Entity,
         game_map: GameMap,
     ):
-        self.entities: set[Entity] = entities
         self.event_handler: EventHandler = event_handler
         self.player: Entity = player
         self.game_map: GameMap = game_map
         self.update_fov()
 
-    def handle_events(self, events) -> None:
+    def handle_enemy_turns(self) -> None:
+        for entity in self.game_map.entities - {self.player}:
+            print(f"The {entity.name} wonders when it will get to take a real turn.")
+
+    def handle_events(self, events: Iterable[Event]) -> None:
         for event in events:
             action = self.event_handler.dispatch(event)
 
@@ -27,6 +34,7 @@ class Engine:
                 continue
 
             action.perform(self, self.player)
+            self.handle_enemy_turns()
             self.update_fov()
 
     def update_fov(self) -> None:
@@ -39,12 +47,8 @@ class Engine:
 
         self.game_map.explored |= self.game_map.visible
 
-    def render(self, console, context) -> None:
+    def render(self, console: Console, context: Context) -> None:
         self.game_map.render(console)
-
-        for entity in self.entities:
-            if self.game_map.visible[entity.x, entity.y]:
-                console.print(entity.x, entity.y, entity.char, fg=entity.color)
 
         context.present(console)
         console.clear()
