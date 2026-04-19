@@ -4,66 +4,97 @@ from typing import TYPE_CHECKING, override
 
 if TYPE_CHECKING:
     from engine import Engine
-    from entity import Entity
+    from entity import Actor, Entity
 
 
 class Action:
-    def perform(self, engine: Engine, entity: Entity) -> None:
+    def __init__(self, entity: Actor) -> None:
+        super().__init__()
+        self.entity: Entity = entity
+
+    @property
+    def engine(self) -> Engine:
+        """Return the engine this action belongs to."""
+        return self.entity.gamemap.engine
+
+    def perform(self) -> None:
         raise NotImplementedError()
 
 
 class EscapeAction(Action):
     @override
-    def perform(self, engine: Engine, entity: Entity) -> None:
+    def perform(self) -> None:
         raise SystemExit()
 
 
+class WaitAction(Action):
+    @override
+    def perform(self) -> None:
+        pass
+
+
 class ActionWithDirection(Action):
-    def __init__(self, dx: int, dy: int):
-        super().__init__()
+    def __init__(self, entity: Actor, dx: int, dy: int):
+        super().__init__(entity)
         self.dx: int = dx
         self.dy: int = dy
 
+    @property
+    def dest_xy(self) -> tuple[int, int]:
+        """Returns the actions destination"""
+        return self.entity.x + self.dx, self.entity.y + self.dy
+
+    @property
+    def blocking_entity(self) -> Entity | None:
+        """Return the blocking entity at this actions destination"""
+        return self.engine.game_map.get_blocking_entity_at_location(*self.dest_xy)
+
+    @property
+    def target_actor(self) -> Actor | None:
+        """Return actor at this actions destination"""
+        return self.engine.game_map.get_actor_at_location(*self.dest_xy)
+
     @override
-    def perform(self, engine: Engine, entity: Entity) -> None:
+    def perform(self) -> None:
         raise NotImplementedError()
 
 
 class MeleeAction(ActionWithDirection):
     @override
-    def perform(self, engine: Engine, entity: Entity) -> None:
-        dest_x: int = entity.x + self.dx
-        dest_y: int = entity.y + self.dy
-        target = engine.game_map.get_blocking_entity_at_location(dest_x, dest_y)
+    def perform(self) -> None:
+        target = self.target_actor
         if not target:
             return  # No entity to attack
 
-        print(f"you kick the {target.name}, much to its annoyance!")
+        damage: int = self.entity.fighter.power - target.fighter.defense
+
+        attack_desc = f"{self.entity.name.capitalize()} attacks {target.name}"
+        if damage > 0:
+            print(f"{attack_desc} for {damage} hp")
+            target.fighter.hp -= damage
+        else:
+            print(f"{attack_desc} but does no damage")
 
 
 class MovementAction(ActionWithDirection):
     @override
-    def perform(self, engine: Engine, entity: Entity) -> None:
-        dest_x = entity.x + self.dx
-        dest_y = entity.y + self.dy
+    def perform(self) -> None:
+        dest_x, dest_y = self.dest_xy
 
-        if not engine.game_map.in_bounds(dest_x, dest_y):
+        if not self.engine.game_map.in_bounds(dest_x, dest_y):
             return  # Destination out of bounds
-        if not engine.game_map.tiles["walkable"][dest_x, dest_y]:
+        if not self.engine.game_map.tiles["walkable"][dest_x, dest_y]:
             return  # Destination blocked by tile
-        if engine.game_map.get_blocking_entity_at_location(dest_x, dest_y):
+        if self.engine.game_map.get_blocking_entity_at_location(dest_x, dest_y):
             return  # Destination blocked by entity
 
-        entity.move(self.dx, self.dy)
+        self.entity.move(self.dx, self.dy)
 
 
 class BumpAction(ActionWithDirection):
     @override
-    def perform(self, engine: Engine, entity: Entity) -> None:
-        dest_x: int = entity.x + self.dx
-        dest_y: int = entity.y + self.dy
-
-        if engine.game_map.get_blocking_entity_at_location(dest_x, dest_y):
-            return MeleeAction(self.dx, self.dy).perform(engine, entity)
+    def perform(self) -> None:
+        if self.target_actor:
+            return MeleeAction(self.entity, self.dx, self.dy).perform()
         else:
-            return MovementAction(self.dx, self.dy).perform(engine, entity)
+            return MovementAction(self.entity, self.dx, self.dy).perform()
